@@ -152,6 +152,18 @@ class Cli(unittest.TestCase):
         self.assertIn("100.0%", self.report.read_text(encoding="utf-8"))
         self.assertEqual(read_json(self.results)["fields"], list(FIELDS))
 
+    def test_utf8_bom_does_not_change_scores(self):
+        prediction = {"ar-discount": {"invoice_id": "٠٠٠٧٣١", "total": "٩٤٥٫٠٠"}}
+        raw = json.dumps(prediction, ensure_ascii=False)
+        reports = []
+        for encoding in ("utf-8", "utf-8-sig"):
+            self.input.write_text(raw, encoding=encoding)
+            result = self.root / f"{encoding}.json"
+            self.assertEqual(self.invoke("score", self.input, "--json", result), 0)
+            reports.append(read_json(result))
+        self.assertEqual(reports[0]["summary"]["correct_fields"], 2)
+        self.assertEqual(reports[0], reports[1])
+
     def test_invalid_input_and_duplicate_keys(self):
         for raw in ('{"x": {}, "x": {}}', '{"a":{"total":"5","total":"9"}}', '{"a":NaN}', '['):
             self.input.write_text(raw, encoding="utf-8")
