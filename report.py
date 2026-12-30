@@ -54,6 +54,24 @@ def _document(case: dict, fields: list, review: bool, expanded: bool) -> str:
       </div></details>"""
 
 
+def _comparison(comparison: dict) -> str:
+    if not comparison:
+        return ""
+    parts = ["<section><h2>Changes since baseline</h2>"]
+    for key, label in (("fixed", "Fixed"), ("regressed", "Newly incorrect")):
+        items = comparison[key]
+        parts.append(f"<h3>{label} ({len(items)})</h3>")
+        if items:
+            parts.append("<ul>")
+            for item in items:
+                document, field = item.rsplit(".", 1)
+                parts.append(f"<li>{_value(document)} &mdash; {_value(field)}</li>")
+            parts.append("</ul>")
+        else:
+            parts.append("<p>None</p>")
+    return "".join(parts) + "</section>"
+
+
 def render_html(report: dict) -> str:
     """Render document and field matches separately from the arithmetic check."""
     cases, fields = report["cases"], report["fields"]
@@ -84,6 +102,7 @@ def render_html(report: dict) -> str:
 {_metric("Balanced predictions", sum(checks), len(checks))}</dl>
 <p class="muted">Missing documents count as misses for every field.
 Arithmetic includes only predictions with three readable amounts.</p>
+{_comparison(report.get("comparison", {}))}
 <h2>Misses by field</h2><ul>{counts}</ul>
 <section><h2>Documents ({len(cases)})</h2>{toggle}
 <div class="list">{''.join(documents) or '<p>No documents to evaluate.</p>'}</div>

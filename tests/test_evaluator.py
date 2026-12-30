@@ -118,6 +118,33 @@ class Cases(unittest.TestCase):
         self.assertEqual(len(diff["fixed"]), 4)
         self.assertEqual(diff["regressed"], ["en-inclusive.currency"])
 
+    def test_html_shows_regression_despite_overall_improvement(self):
+        before = score(self.cases, demo(self.cases))
+        self.answers["en-inclusive"]["currency"] = "EUR"
+        after = score(self.cases, self.answers)
+        self.assertNotIn("Changes since baseline", render_html(after))
+        after["comparison"] = changes(before, after)
+        section = render_html(after).split("Changes since baseline")[1].split("</section>")[0]
+        self.assertIn("Fixed (4)", section)
+        self.assertIn("Newly incorrect (1)", section)
+        new_errors = section.split("Newly incorrect")[1]
+        self.assertIn("en-inclusive", new_errors)
+        self.assertIn("currency", new_errors)
+
+    def test_html_comparison_with_missing_predictions_and_no_changes(self):
+        empty = score(self.cases, {})
+        empty["comparison"] = changes(empty, empty)
+        html = render_html(empty)
+        self.assertIn("Fixed (0)", html)
+        self.assertIn("Newly incorrect (0)", html)
+        empty["comparison"] = changes(score(self.cases, self.answers), empty)
+        self.assertIn(f"Newly incorrect ({len(self.cases) * len(FIELDS)})", render_html(empty))
+        empty["comparison"]["fixed"] = ["<script>.a&b"]
+        html = render_html(empty)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertIn("a&amp;b", html)
+        self.assertNotIn("<script>", html)
+
     def test_html_escapes_model_output(self):
         self.answers["ar-paid"]["invoice_id"] = '<script>alert(1)</script>'
         html = render_html(score(self.cases, self.answers))
