@@ -18,6 +18,26 @@ class AmountsAndText(unittest.TestCase):
         self.assertEqual(normalize("total", "1,004.2"), "1004.20")
         self.assertEqual(normalize("tax", "0"), "0.00")
 
+    def test_internal_direction_marks(self):
+        # Synthetic PDF copy/paste patterns: embedded RTL marks and isolates.
+        cases = [
+            ("invoice_id", "٠٠\u200f٠٧٣١", "000731"),
+            ("invoice_id", "INV-\u2067۰\u200f۰۷\u2069/۲", "INV-007/2"),
+            ("total", "١٢\u200f٬٣٤٥٫٧٥", "12345.75"),
+            ("tax", "\u2067۲\u200f٫۵\u2069", "2.50"),
+        ]
+        for field, raw, expected in cases:
+            with self.subTest(field=field, raw=raw):
+                self.assertEqual(normalize(field, raw), expected)
+
+    def test_direction_marks_do_not_hide_real_errors(self):
+        self.assertNotEqual(normalize("invoice_id", "٠٠\u200f٠٧٣٢"), "000731")
+        self.assertNotEqual(normalize("invoice_id", "INV\u2067۰۰۷\u2069/۲"), "INV-007/2")
+        self.assertNotEqual(normalize("total", "١٢\u200f٬٣٤٥٫٧٦"), "12345.75")
+        self.assertNotEqual(normalize("tax", "\u2067۲۵\u2069"), "2.50")
+        with self.assertRaises(ValueError):
+            normalize("total", "١٢\u200f٬٣٤٫٧٥")
+
     def test_no_guessing_or_silent_rounding(self):
         for price in ["", "12,34", "10.001", "1.500,50", ".30", "-15", "1e2", "5 AED", "NaN"]:
             with self.subTest(price=price), self.assertRaises(ValueError):
