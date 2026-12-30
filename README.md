@@ -50,6 +50,45 @@ A prediction for one invoice looks like this. Include all the exported documents
 }
 ```
 
+### Try one invoice without an extractor
+
+From the repository root, choose one shell below. Use `python3` in place of
+`python` if needed. Both examples export the fictional invoices into a new
+temporary folder and use the ID for invoice 000731 from that export. The
+first prediction deliberately gives the wrong total.
+
+**PowerShell**
+
+```powershell
+$work = Join-Path ([IO.Path]::GetTempPath()) ("Invoice demo " + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $work | Out-Null
+python evaluate.py export "$work/inputs.json"
+$sample = '{"doc-985d920dd062":{"invoice_id":"000731","issue_date":"2026-02-18","currency":"AED","subtotal":"900.00","tax":"45.00","total":"940.00"}}'
+Set-Content "$work/predictions.json" $sample -Encoding utf8
+python evaluate.py score "$work/predictions.json" --html "$work/before.html"
+Set-Content "$work/predictions.json" ($sample.Replace("940.00", "945.00")) -Encoding utf8
+python evaluate.py score "$work/predictions.json" --html "$work/after.html"
+$work
+```
+
+**POSIX shell**
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/Invoice demo.XXXXXXXX")
+python evaluate.py export "$work/inputs.json"
+printf '%s\n' '{"doc-985d920dd062":{"invoice_id":"000731","issue_date":"2026-02-18","currency":"AED","subtotal":"900.00","tax":"45.00","total":"940.00"}}' > "$work/predictions.json"
+python evaluate.py score "$work/predictions.json" --html "$work/before.html"
+sed 's/940\.00/945.00/' "$work/predictions.json" > "$work/corrected.json"
+python evaluate.py score "$work/corrected.json" --html "$work/after.html"
+printf '%s\n' "$work"
+```
+
+Open `before.html` and `after.html` in the printed folder. In the first report,
+look for `ar-discount`. Its total is 940.00 instead of 945.00. Correcting it
+raises the field score from **5/102 to 6/102** and the invoice score from
+**0/17 to 1/17**. The other 16 invoices have no predictions, so their 96
+fields still count as misses. No model or account is required.
+
 ## Compare two versions
 
 Save the old and new extractor outputs from the same inputs. Supply the two **prediction files** to the scorer. The terminal and JSON report list each newly correct and newly incorrect field. This catches cases where an overall gain hides a new mistake.
