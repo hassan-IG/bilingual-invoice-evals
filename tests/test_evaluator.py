@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 from copy import deepcopy
+from html.parser import HTMLParser
 from pathlib import Path
 
 from evaluate import DATASET, blind_ids, demo, export_inputs, main, predictions, save_json
@@ -117,6 +118,30 @@ class Cases(unittest.TestCase):
         diff = changes(before, after)
         self.assertEqual(len(diff["fixed"]), 4)
         self.assertEqual(diff["regressed"], ["en-inclusive.currency"])
+
+    def test_comparison_tables_identify_documents_and_keep_header_scopes(self):
+        tables = []
+
+        class ComparisonParser(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                if tag == "table":
+                    tables.append((dict(attrs).get("aria-label"), []))
+                elif tag == "th":
+                    tables[-1][1].append(dict(attrs).get("scope"))
+
+        cases = self.cases[:2]
+        report = score(cases, {case["id"]: self.answers[case["id"]] for case in cases})
+        # Exercise attribute escaping at the renderer boundary, after slug validation.
+        report["cases"][1]["id"] = 'sample "B" & <two>'
+        html = render_html(report)
+        ComparisonParser().feed(html)
+        self.assertEqual([name for name, _ in tables], [
+            f"Field comparison for {cases[0]['id']}",
+            'Field comparison for sample "B" & <two>',
+        ])
+        self.assertIn('aria-label="Field comparison for sample &quot;B&quot; &amp; &lt;two&gt;"', html)
+        for _, scopes in tables:
+            self.assertEqual(scopes, ["col"] * 3 + ["row"] * len(FIELDS))
 
     def test_html_escapes_model_output(self):
         self.answers["ar-paid"]["invoice_id"] = '<script>alert(1)</script>'
