@@ -127,6 +127,16 @@ def score(cases: list, predictions: dict) -> dict:
         raise ValueError(f"unknown case IDs {sorted(unknown)!r}")
     rows = [score_case(c, predictions.get(c["id"], {}), c["id"] not in predictions)
             for c in cases]
+    by_language = {}
+    for row in rows:
+        group = by_language.setdefault(row["language"], {
+            "correct_fields": 0, "total_fields": 0,
+            "perfect_invoices": 0, "total_invoices": 0,
+        })
+        group["total_fields"] += len(FIELDS)
+        group["correct_fields"] += len(FIELDS) - len(row["errors"])
+        group["total_invoices"] += 1
+        group["perfect_invoices"] += int(not row["errors"])
     correct = {f: sum(f not in r["errors"] for r in rows) for f in FIELDS}
     return {
         "fields": list(FIELDS),
@@ -137,6 +147,7 @@ def score(cases: list, predictions: dict) -> dict:
             "total_invoices": len(rows),
             "missing_invoices": sum(r["missing"] for r in rows),
             "correct_by_field": correct,
+            "by_language": by_language,
             "balanced": sum(r["balanced"] is True for r in rows),
             "unbalanced": sum(r["balanced"] is False for r in rows),
             "balance_unknown": sum(r["balanced"] is None for r in rows),

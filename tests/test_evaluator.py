@@ -103,6 +103,19 @@ class Cases(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(bad)
 
+    def test_language_counts_include_omissions_and_partial_matches(self):
+        keys = ("ar-discount", "ar-paid", "en-inclusive")
+        cases = [case for case in self.cases if case["id"] in keys]
+        answers = {key: self.answers[key] for key in keys if key != "ar-paid"}
+        answers["ar-discount"]["currency"] = "EUR"
+        groups = score(cases, answers)["summary"]["by_language"]
+        self.assertEqual(groups, {
+            "ar": {"correct_fields": 5, "total_fields": 12,
+                   "perfect_invoices": 0, "total_invoices": 2},
+            "en": {"correct_fields": 6, "total_fields": 6,
+                   "perfect_invoices": 1, "total_invoices": 1},
+        })
+
     def test_no_challenge_names_in_export(self):
         blind = export_inputs(self.cases)
         self.assertEqual(len(blind), len(self.cases))
@@ -174,6 +187,17 @@ class Cli(unittest.TestCase):
         self.assertGreater(len(read_json(self.results)["comparison"]["regressed"]), 0)
         self.assertEqual(self.invoke("score", self.old, "--baseline", self.input,
                                      "--fail-on-regression"), 0)
+
+    def test_language_counts_in_terminal_and_json(self):
+        save_json(self.input, {})
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main(["score", str(self.input), "--json", str(self.results)]), 0)
+        groups = read_json(self.results)["summary"]["by_language"]
+        for language in ("ar", "en", "mixed"):
+            count = sum(case["language"] == language for case in self.cases)
+            self.assertEqual(groups[language]["total_invoices"], count)
+            self.assertIn(f"{language}  fields 0/{count * len(FIELDS)}  invoices 0/{count}",
+                          output.getvalue())
 
     def test_prevent_overwriting_inputs(self):
         save_json(self.input, {})

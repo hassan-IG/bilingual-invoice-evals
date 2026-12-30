@@ -64,6 +64,9 @@ def summary(result):
     print(f"Invoices matched {exact}/{docs} ({exact/docs:.1%})")
     print(f"Arithmetic       {stats['balanced']} balanced, {stats['unbalanced']} unbalanced, "
           f"{stats['balance_unknown']} unchecked")
+    for language, group in sorted(stats["by_language"].items()):
+        print(f"  {language}  fields {group['correct_fields']}/{group['total_fields']}  "
+              f"invoices {group['perfect_invoices']}/{group['total_invoices']}")
     for case in result["cases"]:
         if case["errors"]:
             print(f"  {case['id']}  {', '.join(case['errors'])}")
