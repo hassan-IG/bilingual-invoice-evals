@@ -180,3 +180,19 @@ class Cli(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.invoke("score", self.input, "--html", self.input)
         self.assertEqual(read_json(self.input), {})
+
+    def test_hard_linked_output_preserves_predictions(self):
+        save_json(self.input, {})
+        self.results.hardlink_to(self.input)
+        with self.assertRaises(SystemExit) as exc:
+            self.invoke("score", self.input, "--json", self.results)
+        self.assertEqual(exc.exception.code, 2)
+        self.assertEqual(read_json(self.input), {})
+
+    def test_hard_linked_reports_fail_before_writing(self):
+        self.report.write_text("original", encoding="utf-8")
+        self.results.hardlink_to(self.report)
+        with self.assertRaises(SystemExit) as exc:
+            self.invoke("demo", "--json", self.results, "--html", self.report)
+        self.assertEqual(exc.exception.code, 2)
+        self.assertEqual(self.report.read_text(encoding="utf-8"), "original")
