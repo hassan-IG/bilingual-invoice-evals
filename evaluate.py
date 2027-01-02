@@ -79,9 +79,12 @@ def check_paths(inputs, outputs):
     used = {p.resolve() for p in inputs if p}
     for path in outputs:
         if path:
-            if path.resolve() in used:
+            resolved = path.resolve()
+            if resolved in used or (resolved.exists() and any(
+                other.exists() and resolved.samefile(other) for other in used
+            )):
                 raise ValueError(f"input and output paths must be distinct ({path})")
-            used.add(path.resolve())
+            used.add(resolved)
 
 
 def main(argv=None):
