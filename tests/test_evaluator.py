@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 from copy import deepcopy
+from html.parser import HTMLParser
 from pathlib import Path
 
 from evaluate import DATASET, blind_ids, demo, export_inputs, main, predictions, save_json
@@ -117,6 +118,39 @@ class Cases(unittest.TestCase):
         diff = changes(before, after)
         self.assertEqual(len(diff["fixed"]), 4)
         self.assertEqual(diff["regressed"], ["en-inclusive.currency"])
+
+    def test_html_field_tables_have_distinct_escaped_names_and_scopes(self):
+        class Tables(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.tables = []
+                self.current = None
+
+            def handle_starttag(self, tag, attrs):
+                if tag == "table":
+                    self.current = {"attributes": attrs, "scopes": []}
+                    self.tables.append(self.current)
+                elif tag == "th" and self.current is not None:
+                    self.current["scopes"].append(dict(attrs).get("scope"))
+
+            def handle_endtag(self, tag):
+                if tag == "table":
+                    self.current = None
+
+        cases = self.cases[:2]
+        report = score(cases, {case["id"]: self.answers[case["id"]] for case in cases})
+        # Exercise the renderer's escaping directly, independently of the
+        # dataset validator's restriction to lowercase ASCII slugs.
+        report["cases"][1]["id"] = "synthetic-\"'&<>"
+        names = [f"Field comparison: {case['id']}" for case in report["cases"]]
+        parser = Tables()
+        parser.feed(render_html(report))
+        parser.close()
+        self.assertEqual(parser.tables, [
+            {"attributes": [("aria-label", name)],
+             "scopes": ["col"] * 3 + ["row"] * len(FIELDS)}
+            for name in names
+        ])
 
     def test_html_escapes_model_output(self):
         self.answers["ar-paid"]["invoice_id"] = '<script>alert(1)</script>'

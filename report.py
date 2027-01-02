@@ -47,7 +47,7 @@ def _document(case: dict, fields: list, review: bool, expanded: bool) -> str:
       <div class="body"><div><h3>Source invoice</h3>
         <pre dir="auto">{escape(case['text'])}</pre></div>
         <div><h3>Field comparison</h3>
-        <table aria-label="Field comparison"><thead><tr><th scope="col">Field</th>
+        <table aria-label="Field comparison: {escape(str(case['id']), quote=True)}"><thead><tr><th scope="col">Field</th>
         <th scope="col">Expected</th><th scope="col">Predicted</th></tr></thead>
         <tbody>{''.join(rows)}</tbody></table>
         <p class="muted">Predicted subtotal + tax = total &middot; <b>{balance}</b></p></div>
